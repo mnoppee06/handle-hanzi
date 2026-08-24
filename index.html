@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HANdle 汉字</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+<script src="data.js"></script>
+<style>
+  :root {
+    --red: #c0392b;
+    --gold: #d4a017;
+    --green: #4caf50;
+    --yellow: #d4a017;
+    --gray: #7a7a7a;
+    --bg: #f3e9d3;
+    --card: #ffffff;
+    --ink: #2b2b2b;
+    --kaiti: "STKaiti", "KaiTi", "Kaiti SC", "Noto Serif SC", serif;
+    --brush: "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", cursive, serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse 480px 320px at 10% 6%, rgba(90,72,54,0.16), transparent 70%),
+      radial-gradient(ellipse 420px 300px at 90% 18%, rgba(80,68,56,0.14), transparent 70%),
+      radial-gradient(ellipse 520px 380px at 22% 85%, rgba(95,78,58,0.15), transparent 70%),
+      radial-gradient(ellipse 460px 340px at 94% 90%, rgba(85,70,55,0.16), transparent 70%),
+      radial-gradient(ellipse 380px 260px at 55% 48%, rgba(100,85,65,0.08), transparent 70%),
+      radial-gradient(circle at 50% 0%, #fbf1da 0%, var(--bg) 60%);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--ink);
+    display: flex;
+    justify-content: center;
+    padding: 18px 10px 40px;
+  }
+  .app { width: 100%; max-width: 480px; position: relative; z-index: 1; }
+  .panel {
+    position: relative;
+    background: rgba(250, 244, 231, 0.92);
+    border-radius: 18px;
+    padding: 22px 16px 26px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.14);
+  }
+  .panel-main:first-child { margin-bottom: 16px; }
+  header { text-align: center; margin-bottom: 6px; }
+
+  .ink-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.24;
+  }
+  .ink-bg text { font-family: var(--kaiti); fill: #0f0b07; }
+
+  .help-btn {
+    position: absolute;
+    top: 4px;
+    right: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1.5px solid var(--gold);
+    background: var(--card);
+    color: var(--red);
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  header h1 {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 1px;
+  }
+  header h1 .brush-han {
+    font-family: var(--brush);
+    font-weight: 400;
+    font-size: 3.4rem;
+    color: var(--red);
+    line-height: 1;
+    transform: rotate(-3deg);
+    display: inline-block;
+  }
+  header h1 .dle {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+  header p { margin: 4px 0 0; color: #8a7a63; font-size: 0.85rem; }
+  .day-badge {
+    text-align: center;
+    font-size: 0.75rem;
+    color: #a3906f;
+    margin-bottom: 14px;
+  }
+
+  .input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  #guessInput {
+    flex: 1;
+    font-size: 1.6rem;
+    text-align: center;
+    padding: 8px 10px;
+    border: 2px solid #d8c9a8;
+    border-radius: 10px;
+    outline: none;
+    background: var(--card);
+  }
+  #guessInput:focus { border-color: var(--red); }
+  #submitBtn, #shareBtn, #celebrateShareBtn, #rulesCloseBtn {
+    font-size: 0.95rem;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: none;
+    background: var(--red);
+    color: white;
+    cursor: pointer;
+  }
+  #submitBtn:disabled { background: #cbb; cursor: not-allowed; }
+  #message {
+    min-height: 22px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--red);
+    margin-bottom: 4px;
+  }
+
+  @keyframes shake {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(4px); }
+    30%, 50%, 70% { transform: translateX(-8px); }
+    40%, 60% { transform: translateX(8px); }
+  }
+  .shake { animation: shake 0.5s; }
+
+  /* ---- hero: big character in the middle ---- */
+  .hero-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 22px 0 18px;
+  }
+  .hero-tile {
+    position: relative;
+    width: 132px;
+    height: 132px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-size: 4.4rem;
+    font-family: var(--kaiti);
+    color: var(--ink);
+    background: #fffaf0;
+    border: 3px solid var(--gold);
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+    transition: border-color .2s, background .2s, color .2s;
+  }
+  .hero-tile::before, .hero-tile::after {
+    content: "";
+    position: absolute;
+    background: rgba(192, 57, 43, 0.3);
+  }
+  .hero-tile::before { left: 50%; top: 10px; bottom: 10px; width: 1.5px; transform: translateX(-50%); }
+  .hero-tile::after { top: 50%; left: 10px; right: 10px; height: 1.5px; transform: translateY(-50%); }
+  .hero-tile span { position: relative; z-index: 1; line-height: 1; }
+  .hero-tile.placeholder { color: #cbb997; border-style: dashed; }
+  .hero-tile.win { border-color: var(--green); background: #f2fbf1; color: var(--green); }
+  .hero-tile.lose { border-color: var(--red); background: #fdf1ee; color: var(--red); }
+  .hero-caption {
+    text-align: center;
+    max-width: 220px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: #6b5f4d;
+    min-height: 1.2em;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .hero-caption-label {
+    font-size: 0.72rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #a3906f;
+    margin-bottom: 8px;
+  }
+  .attempt-bar { display: flex; gap: 3px; width: 130px; margin-bottom: 6px; }
+  .attempt-bar .seg { flex: 1; height: 10px; border-radius: 3px; background: #e9ddc0; }
+  .attempt-bar .seg.filled { background: linear-gradient(90deg, var(--gold), var(--red)); }
+  .attempt-count { font-size: 0.85rem; color: #6b5f4d; font-weight: 600; }
+  .hero-caption-result { font-size: 0.85rem; line-height: 1.5; color: #6b5f4d; }
+
+  /* ---- mini tiles used inside the table's 部件 column ---- */
+  .parts-cell { display: flex; gap: 4px; justify-content: center; }
+  .tile {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    font-weight: 500;
+    font-family: var(--kaiti);
+    color: #2b2b2b;
+    background: #fffaf0;
+    border-radius: 4px;
+    border: 1.5px solid #e3d6b8;
+    overflow: hidden;
+  }
+  .tile::before, .tile::after {
+    content: "";
+    position: absolute;
+    background: rgba(192, 57, 43, 0.3);
+  }
+  .tile::before { left: 50%; top: 3px; bottom: 3px; width: 1px; transform: translateX(-50%); }
+  .tile::after { top: 50%; left: 3px; right: 3px; height: 1px; transform: translateY(-50%); }
+  .tile .char { position: relative; z-index: 1; }
+  .tile .status-dot { position: absolute; z-index: 2; bottom: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; }
+  .tile.green { border-color: var(--green); background: #f2fbf1; }
+  .tile.yellow { border-color: var(--yellow); background: #fffaf0; }
+  .tile.gray { border-color: var(--gray); background: #f7f5f2; }
+  .tile.green .status-dot { background: var(--green); }
+  .tile.yellow .status-dot { background: var(--yellow); }
+  .tile.gray .status-dot { background: var(--gray); }
+
+  /* ---- results table ---- */
+  .table-wrap {
+    overflow-x: auto;
+    margin-bottom: 16px;
+    border-radius: 10px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+  }
+  .table-hint { text-align: center; font-size: 0.8rem; color: #a3906f; margin-bottom: 16px; }
+  #resultsTable {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    font-size: 0.78rem;
+    border: 3px solid var(--gold);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  #resultsTable th, #resultsTable td { padding: 7px 6px; text-align: center; border: 1.5px solid #e6d7b3; white-space: nowrap; }
+  #resultsTable thead th {
+    background: #fbeed9;
+    color: #8a7a63;
+    font-weight: 700;
+    font-size: 0.72rem;
+    border-top: none;
+    transition: background .2s, color .2s;
+  }
+  #resultsTable thead th.confirmed { background: var(--green); color: #fff; }
+  #resultsTable tbody tr:last-child td { background: #fffaf0; }
+  #resultsTable td.guess-char-cell { font-family: var(--kaiti); font-size: 1.3rem; color: var(--red); }
+  #resultsTable td.stroke-cell { font-weight: 700; }
+  #resultsTable td.stroke-cell.exact { background: #eafbea; color: var(--green); }
+  #resultsTable td.stroke-cell.close { background: #fff8df; color: var(--yellow); }
+  #resultsTable td.stroke-cell.far { background: #fdeceb; color: var(--red); }
+
+  .mini-arrow {
+    font-size: 0.72rem;
+    padding: 2px 7px;
+    border-radius: 8px;
+    font-weight: 700;
+    display: inline-block;
+  }
+  .mini-arrow.eq { background: var(--green); color: white; }
+  .mini-arrow.up, .mini-arrow.down { background: #fde3cf; color: #b35b00; }
+
+  #shareWrap { text-align: center; margin-top: -4px; margin-bottom: 16px; }
+
+  /* ---- celebration popup on a correct guess ---- */
+  .celebrate-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 15, 5, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+    animation: fadeIn .2s ease;
+  }
+  .celebrate-overlay.hidden { display: none; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes celebratePop {
+    0% { transform: scale(0.5); opacity: 0; }
+    70% { transform: scale(1.05); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+  .celebrate-card {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 32px 26px 26px;
+    max-width: 340px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.35);
+    animation: celebratePop .45s cubic-bezier(.34,1.56,.64,1);
+  }
+  .celebrate-big { width: 168px; height: 168px; font-size: 5.6rem; margin: 0 auto 18px; }
+  .celebrate-title { font-size: 1.5rem; font-weight: 700; color: var(--green); margin-bottom: 8px; }
+  .celebrate-text { font-size: 0.9rem; color: #6b5f4d; line-height: 1.6; margin-bottom: 20px; }
+  .celebrate-actions { display: flex; gap: 10px; justify-content: center; }
+  #celebrateCloseBtn { background: #eee; color: #666; }
+  .rules-text { text-align: left; }
+</style>
+</head>
+<body>
+<!-- background: four classical Tang quatrains, tiled -->
+<svg class="ink-bg" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="inkPattern" width="200" height="650" patternUnits="userSpaceOnUse">
+      <g text-anchor="middle" font-size="25">
+        <!-- 静夜思 · 李白 -->
+        <text x="20" y="30">床</text><text x="60" y="30">前</text><text x="100" y="30">明</text><text x="140" y="30">月</text><text x="180" y="30">光</text>
+        <text x="20" y="70">疑</text><text x="60" y="70">是</text><text x="100" y="70">地</text><text x="140" y="70">上</text><text x="180" y="70">霜</text>
+        <text x="20" y="110">举</text><text x="60" y="110">头</text><text x="100" y="110">望</text><text x="140" y="110">明</text><text x="180" y="110">月</text>
+        <text x="20" y="150">低</text><text x="60" y="150">头</text><text x="100" y="150">思</text><text x="140" y="150">故</text><text x="180" y="150">乡</text>
+        <!-- 春晓 · 孟浩然 -->
+        <text x="20" y="190">春</text><text x="60" y="190">眠</text><text x="100" y="190">不</text><text x="140" y="190">觉</text><text x="180" y="190">晓</text>
+        <text x="20" y="230">处</text><text x="60" y="230">处</text><text x="100" y="230">闻</text><text x="140" y="230">啼</text><text x="180" y="230">鸟</text>
+        <text x="20" y="270">夜</text><text x="60" y="270">来</text><text x="100" y="270">风</text><text x="140" y="270">雨</text><text x="180" y="270">声</text>
+        <text x="20" y="310">花</text><text x="60" y="310">落</text><text x="100" y="310">知</text><text x="140" y="310">多</text><text x="180" y="310">少</text>
+        <!-- 登鹳雀楼 · 王之涣 -->
+        <text x="20" y="350">白</text><text x="60" y="350">日</text><text x="100" y="350">依</text><text x="140" y="350">山</text><text x="180" y="350">尽</text>
+        <text x="20" y="390">黄</text><text x="60" y="390">河</text><text x="100" y="390">入</text><text x="140" y="390">海</text><text x="180" y="390">流</text>
+        <text x="20" y="430">欲</text><text x="60" y="430">穷</text><text x="100" y="430">千</text><text x="140" y="430">里</text><text x="180" y="430">目</text>
+        <text x="20" y="470">更</text><text x="60" y="470">上</text><text x="100" y="470">一</text><text x="140" y="470">层</text><text x="180" y="470">楼</text>
+        <!-- 相思 · 王维 -->
+        <text x="20" y="510">红</text><text x="60" y="510">豆</text><text x="100" y="510">生</text><text x="140" y="510">南</text><text x="180" y="510">国</text>
+        <text x="20" y="550">春</text><text x="60" y="550">来</text><text x="100" y="550">发</text><text x="140" y="550">几</text><text x="180" y="550">枝</text>
+        <text x="20" y="590">愿</text><text x="60" y="590">君</text><text x="100" y="590">多</text><text x="140" y="590">采</text><text x="180" y="590">撷</text>
+        <text x="20" y="630">此</text><text x="60" y="630">物</text><text x="100" y="630">最</text><text x="140" y="630">相</text><text x="180" y="630">思</text>
+      </g>
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#inkPattern)"/>
+</svg>
+<div class="app">
+  <div class="panel panel-main">
+    <button id="helpBtn" class="help-btn" aria-label="使用说明" title="使用说明">?</button>
+    <header>
+      <h1><span class="brush-han">汉</span><span class="dle">dle</span></h1>
+      <p>每天一个汉字，猜猜它的结构与笔画</p>
+    </header>
+    <div class="day-badge" id="dayBadge"></div>
+  </div>
+
+  <div class="panel panel-main">
+    <div class="hero-wrap">
+      <div id="hero" class="hero-tile placeholder"><span>?</span></div>
+      <div id="heroCaption" class="hero-caption"></div>
+    </div>
+
+    <div class="input-row">
+      <input id="guessInput" type="text" maxlength="4" placeholder="输入汉字" autocomplete="off">
+      <button id="submitBtn">猜</button>
+    </div>
+    <div id="message"></div>
+
+    <div class="table-wrap">
+      <table id="resultsTable">
+        <thead><tr id="tableHead"></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div class="table-hint" id="tableHint">还没有猜测，表格会在这里记录每一次的结果</div>
+
+    <div id="shareWrap"></div>
+  </div>
+</div>
+
+<div id="celebrateOverlay" class="celebrate-overlay hidden">
+  <div class="celebrate-card">
+    <div id="celebrateHero" class="hero-tile win celebrate-big"><span></span></div>
+    <div class="celebrate-title">🎉 猜对了！</div>
+    <div id="celebrateText" class="celebrate-text"></div>
+    <div class="celebrate-actions">
+      <button id="celebrateShareBtn">复制结果</button>
+      <button id="celebrateCloseBtn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="rulesOverlay" class="celebrate-overlay hidden">
+  <div class="celebrate-card">
+    <div class="celebrate-title" style="color: var(--red);">怎么玩</div>
+    <div class="celebrate-text rules-text">
+      输入一个汉字并回车，最新的一次猜测会显示在最上方的大格子里。<br><br>
+      <b>部件方块</b>：🟩正确位置 🟨存在但位置不对 ⬜不存在<br>
+      <b>笔画数</b> 箭头提示比目标多还是少<br>
+      表格里 <b>横/竖/撇/捺/点/钩</b> 数量吻合时变绿、接近时变黄、差距大时变红，表头也会同步显示已确认的数值<br><br>
+      最多 6 次机会，祝你好运！
+    </div>
+    <div class="celebrate-actions">
+      <button id="rulesCloseBtn">知道了</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const STROKE_LABELS = { h: "横", s: "竖", p: "撇", n: "捺", d: "点", g: "钩" };
+
+  const charMap = new Map(DATA.map(d => [d.char, d]));
+
+  function todayKey() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function hashStr(str) {
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) {
+      h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
+    }
+    return h;
+  }
+
+  function dayNumber(dateStr) {
+    const epoch = new Date("2026-08-24T00:00:00");
+    const now = new Date(dateStr + "T00:00:00");
+    return Math.max(1, Math.round((now - epoch) / 86400000) + 1);
+  }
+
+  const key = todayKey();
+  const params = new URLSearchParams(location.search);
+  const forcedWord = params.get("word");
+  const commonPool = DATA.filter(d => d.common);
+  const target = (forcedWord && charMap.has(forcedWord)) ? charMap.get(forcedWord) : commonPool[hashStr(key) % commonPool.length];
+  const storageKey = `handle-progress-${forcedWord ? "test-" + forcedWord : key}`;
+
+  if (params.has("reset")) {
+    try { localStorage.removeItem(storageKey); } catch (e) { /* ignore */ }
+  }
+
+  let state = { guesses: [], over: false, won: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (saved) state = saved;
+  } catch (e) { /* ignore corrupt state */ }
+
+  let celebrationDismissed = false;
+
+  function save() {
+    localStorage.setItem(storageKey, JSON.stringify(state));
+  }
+
+  function scoreStructure(guessData, targetData) {
+    if (guessData.structure === "single" && targetData.structure === "single") {
+      return [{ part: guessData.parts[0], color: guessData.char === targetData.char ? "green" : "gray" }];
+    }
+    if (guessData.structure === targetData.structure) {
+      return guessData.parts.map((p, i) => {
+        if (p === targetData.parts[i]) return { part: p, color: "green" };
+        if (targetData.parts.includes(p)) return { part: p, color: "yellow" };
+        return { part: p, color: "gray" };
+      });
+    }
+    return guessData.parts.map(p => ({
+      part: p,
+      color: targetData.parts.includes(p) ? "yellow" : "gray"
+    }));
+  }
+
+  function strokeArrow(guessData, targetData) {
+    if (guessData.strokeCount === targetData.strokeCount) return { cls: "eq", label: `笔画 ${guessData.strokeCount}，与目标相同` };
+    if (guessData.strokeCount < targetData.strokeCount) return { cls: "up", label: `笔画 ${guessData.strokeCount}，目标笔画更多` };
+    return { cls: "down", label: `笔画 ${guessData.strokeCount}，目标笔画更少` };
+  }
+
+  function confirmedStrokeTypes() {
+    const confirmed = {};
+    for (const g of state.guesses) {
+      const gd = charMap.get(g);
+      if (!gd) continue;
+      for (const k of Object.keys(STROKE_LABELS)) {
+        if (gd.strokes[k] === target.strokes[k]) confirmed[k] = gd.strokes[k];
+      }
+    }
+    return confirmed;
+  }
+
+  function renderHero() {
+    const hero = document.getElementById("hero");
+    const caption = document.getElementById("heroCaption");
+    hero.className = "hero-tile";
+
+    if (state.over) {
+      hero.classList.add(state.won ? "win" : "lose");
+      hero.innerHTML = `<span>${target.char}</span>`;
+      const structureText = target.structure === "single" ? "独体字" : target.parts.join(" + ");
+      caption.innerHTML = `<div class="hero-caption-result">${state.won ? "🎉 猜对了！" : "😅 没猜中，答案是"} ${target.char} · 结构 ${structureText} · 共 ${target.strokeCount} 画</div>`;
+    } else if (state.guesses.length > 0) {
+      const latest = state.guesses[state.guesses.length - 1];
+      hero.innerHTML = `<span>${latest}</span>`;
+      const segs = Array.from({ length: 6 }, (_, i) =>
+        `<span class="seg${i < state.guesses.length ? " filled" : ""}"></span>`
+      ).join("");
+      caption.innerHTML = `<div class="hero-caption-label">最新猜测</div><div class="attempt-bar">${segs}</div><div class="attempt-count">第 ${state.guesses.length} / 6 次</div>`;
+    } else {
+      hero.classList.add("placeholder");
+      hero.innerHTML = `<span>?</span>`;
+      caption.innerHTML = `<div class="hero-caption-label">输入一个汉字开始猜测</div>`;
+    }
+  }
+
+  function renderTable() {
+    const theadRow = document.getElementById("tableHead");
+    const tbody = document.getElementById("tableBody");
+    const tableWrap = document.querySelector(".table-wrap");
+    const hint = document.getElementById("tableHint");
+
+    if (state.guesses.length === 0) {
+      tableWrap.style.display = "none";
+      hint.style.display = "";
+      return;
+    }
+    tableWrap.style.display = "";
+    hint.style.display = "none";
+
+    const confirmed = confirmedStrokeTypes();
+    theadRow.innerHTML = "";
+    for (const h of ["#", "猜测", "部件", "笔画"]) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      theadRow.appendChild(th);
+    }
+    for (const [k, label] of Object.entries(STROKE_LABELS)) {
+      const th = document.createElement("th");
+      const isConfirmed = k in confirmed;
+      th.textContent = isConfirmed ? `${label}${confirmed[k]}` : label;
+      if (isConfirmed) th.classList.add("confirmed");
+      theadRow.appendChild(th);
+    }
+
+    tbody.innerHTML = "";
+    const rows = state.guesses.map((g, i) => ({ g, attempt: i + 1 }));
+    for (const { g, attempt } of rows) {
+      const gd = charMap.get(g);
+      if (!gd) continue;
+      const tr = document.createElement("tr");
+
+      const tdNum = document.createElement("td");
+      tdNum.textContent = attempt;
+      tr.appendChild(tdNum);
+
+      const tdChar = document.createElement("td");
+      tdChar.className = "guess-char-cell";
+      tdChar.textContent = gd.char;
+      tr.appendChild(tdChar);
+
+      const tdParts = document.createElement("td");
+      const partsCell = document.createElement("div");
+      partsCell.className = "parts-cell";
+      for (const seg of scoreStructure(gd, target)) {
+        const tile = document.createElement("div");
+        tile.className = `tile ${seg.color}`;
+        const charSpan = document.createElement("span");
+        charSpan.className = "char";
+        charSpan.textContent = seg.part;
+        const dot = document.createElement("span");
+        dot.className = "status-dot";
+        tile.appendChild(charSpan);
+        tile.appendChild(dot);
+        partsCell.appendChild(tile);
+      }
+      tdParts.appendChild(partsCell);
+      tr.appendChild(tdParts);
+
+      const tdArrow = document.createElement("td");
+      const arrow = strokeArrow(gd, target);
+      const arrowSpan = document.createElement("span");
+      arrowSpan.className = `mini-arrow ${arrow.cls}`;
+      arrowSpan.title = arrow.label;
+      arrowSpan.textContent = arrow.cls === "eq" ? `${gd.strokeCount}=` : `${gd.strokeCount}${arrow.cls === "up" ? "↑" : "↓"}`;
+      tdArrow.appendChild(arrowSpan);
+      tr.appendChild(tdArrow);
+
+      for (const k of Object.keys(STROKE_LABELS)) {
+        const td = document.createElement("td");
+        const diff = Math.abs(gd.strokes[k] - target.strokes[k]);
+        const closeness = diff === 0 ? "exact" : diff === 1 ? "close" : "far";
+        td.className = `stroke-cell ${closeness}`;
+        td.textContent = gd.strokes[k];
+        tr.appendChild(td);
+      }
+
+      tbody.appendChild(tr);
+    }
+  }
+
+  function renderShare() {
+    const wrap = document.getElementById("shareWrap");
+    wrap.innerHTML = "";
+    if (!state.over) return;
+    const btn = document.createElement("button");
+    btn.id = "shareBtn";
+    btn.textContent = "复制结果";
+    btn.addEventListener("click", shareResult);
+    wrap.appendChild(btn);
+  }
+
+  function renderCelebration() {
+    const overlay = document.getElementById("celebrateOverlay");
+    if (!state.won || celebrationDismissed) {
+      overlay.classList.add("hidden");
+      return;
+    }
+    overlay.classList.remove("hidden");
+    document.querySelector("#celebrateHero span").textContent = target.char;
+    const structureText = target.structure === "single" ? "独体字" : target.parts.join(" + ");
+    document.getElementById("celebrateText").textContent =
+      `用了 ${state.guesses.length} / 6 次 · 结构 ${structureText} · 共 ${target.strokeCount} 画`;
+  }
+
+  function shareResult() {
+    const lines = [`HANdle 汉字 第 ${dayNumber(key)} 天 ${state.won ? state.guesses.length : "X"}/6`];
+    for (const g of state.guesses) {
+      const gd = charMap.get(g);
+      const emojis = scoreStructure(gd, target).map(seg =>
+        seg.color === "green" ? "🟩" : seg.color === "yellow" ? "🟨" : "⬜"
+      ).join("");
+      const arrow = strokeArrow(gd, target).cls;
+      const arrowEmoji = arrow === "eq" ? "✅" : arrow === "up" ? "🔼" : "🔽";
+      lines.push(emojis + " " + arrowEmoji);
+    }
+    const text = lines.join("\n");
+    navigator.clipboard?.writeText(text).then(() => {
+      showMessage("结果已复制到剪贴板！");
+    }).catch(() => {
+      showMessage(text);
+    });
+  }
+
+  function showMessage(msg) {
+    const el = document.getElementById("message");
+    el.textContent = msg;
+  }
+
+  function shakeInput() {
+    const input = document.getElementById("guessInput");
+    input.classList.remove("shake");
+    void input.offsetWidth;
+    input.classList.add("shake");
+  }
+
+  function updateInputState() {
+    const input = document.getElementById("guessInput");
+    const btn = document.getElementById("submitBtn");
+    input.disabled = state.over;
+    btn.disabled = state.over;
+  }
+
+  function submitGuess() {
+    if (state.over) return;
+    const input = document.getElementById("guessInput");
+    const raw = input.value.trim();
+    const guessChar = raw.length > 0 ? raw[0] : "";
+
+    if (raw.length !== 1) {
+      showMessage("请输入一个汉字");
+      shakeInput();
+      return;
+    }
+    if (!charMap.has(guessChar)) {
+      showMessage("这个字不在词表里，换一个试试");
+      shakeInput();
+      return;
+    }
+
+    showMessage("");
+    state.guesses.push(guessChar);
+    input.value = "";
+
+    if (guessChar === target.char) {
+      state.won = true;
+      state.over = true;
+    } else if (state.guesses.length >= 6) {
+      state.over = true;
+    }
+
+    save();
+    renderAll();
+  }
+
+  function renderAll() {
+    document.getElementById("dayBadge").textContent = `第 ${dayNumber(key)} 天 · ${key}`;
+    renderHero();
+    renderTable();
+    renderShare();
+    renderCelebration();
+    updateInputState();
+  }
+
+  document.getElementById("celebrateCloseBtn").addEventListener("click", () => {
+    celebrationDismissed = true;
+    renderCelebration();
+  });
+  document.getElementById("celebrateShareBtn").addEventListener("click", shareResult);
+  document.getElementById("celebrateOverlay").addEventListener("click", e => {
+    if (e.target.id === "celebrateOverlay") {
+      celebrationDismissed = true;
+      renderCelebration();
+    }
+  });
+
+  document.getElementById("submitBtn").addEventListener("click", submitGuess);
+  document.getElementById("guessInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") submitGuess();
+  });
+
+  function showRules() {
+    document.getElementById("rulesOverlay").classList.remove("hidden");
+  }
+  function hideRules() {
+    document.getElementById("rulesOverlay").classList.add("hidden");
+    localStorage.setItem("handle-instructions-seen", "1");
+  }
+  document.getElementById("helpBtn").addEventListener("click", showRules);
+  document.getElementById("rulesCloseBtn").addEventListener("click", hideRules);
+  document.getElementById("rulesOverlay").addEventListener("click", e => {
+    if (e.target.id === "rulesOverlay") hideRules();
+  });
+
+  renderAll();
+  if (!localStorage.getItem("handle-instructions-seen")) showRules();
+})();
+</script>
+</body>
+</html>
