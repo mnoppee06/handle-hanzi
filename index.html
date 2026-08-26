@@ -61,10 +61,31 @@
   }
   .ink-bg text { font-family: var(--kaiti); fill: #0f0b07; }
 
-  .help-btn {
+  .top-controls {
     position: absolute;
     top: 4px;
     right: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .lang-toggle {
+    display: flex;
+    border: 1.5px solid var(--gold);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .lang-btn {
+    border: none;
+    background: var(--card);
+    color: #a3906f;
+    font-weight: 700;
+    font-size: 0.7rem;
+    padding: 6px 9px;
+    cursor: pointer;
+  }
+  .lang-btn.active { background: var(--gold); color: white; }
+  .help-btn {
     width: 30px;
     height: 30px;
     border-radius: 50%;
@@ -109,9 +130,10 @@
     margin-bottom: 14px;
   }
 
-  .input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .input-row { display: flex; gap: 8px; margin-bottom: 8px; justify-content: center; }
   #guessInput {
-    flex: 1;
+    flex: 0 1 160px;
+    min-width: 80px;
     font-size: 1.6rem;
     text-align: center;
     padding: 8px 10px;
@@ -122,6 +144,7 @@
   }
   #guessInput:focus { border-color: var(--red); }
   #submitBtn, #shareBtn, #celebrateShareBtn, #rulesCloseBtn {
+    flex-shrink: 0;
     font-size: 0.95rem;
     padding: 8px 16px;
     border-radius: 10px;
@@ -131,6 +154,14 @@
     cursor: pointer;
   }
   #submitBtn:disabled { background: #cbb; cursor: not-allowed; }
+  #submitBtn:active { transform: scale(0.93); }
+  #submitBtn { transition: transform 0.1s ease; }
+  @keyframes submitPulse {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+  }
+  #submitBtn.pulse { animation: submitPulse 0.32s ease; }
   #message {
     min-height: 22px;
     text-align: center;
@@ -261,6 +292,15 @@
     overflow: hidden;
   }
   #resultsTable th, #resultsTable td { padding: 7px 6px; text-align: center; border: 1.5px solid #e6d7b3; white-space: nowrap; }
+  @keyframes rowIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  #resultsTable tbody tr.row-in td { animation: rowIn 0.35s cubic-bezier(.34,1.56,.64,1) backwards; }
+  #resultsTable tbody tr.row-in td:nth-child(2) { animation-delay: 0.02s; }
+  #resultsTable tbody tr.row-in td:nth-child(3) { animation-delay: 0.04s; }
+  #resultsTable tbody tr.row-in td:nth-child(4) { animation-delay: 0.06s; }
+  #resultsTable tbody tr.row-in td:nth-child(n+5) { animation-delay: 0.08s; }
   #resultsTable thead th {
     background: #fbeed9;
     color: #8a7a63;
@@ -304,8 +344,9 @@
   .celebrate-overlay.hidden { display: none; }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes celebratePop {
-    0% { transform: scale(0.5); opacity: 0; }
-    70% { transform: scale(1.05); opacity: 1; }
+    0% { transform: scale(0.4); opacity: 0; }
+    55% { transform: scale(1.16); opacity: 1; }
+    75% { transform: scale(0.96); }
     100% { transform: scale(1); }
   }
   .celebrate-card {
@@ -316,7 +357,7 @@
     width: 100%;
     text-align: center;
     box-shadow: 0 16px 48px rgba(0,0,0,0.35);
-    animation: celebratePop .45s cubic-bezier(.34,1.56,.64,1);
+    animation: celebratePop .55s cubic-bezier(.34,1.56,.64,1);
   }
   .celebrate-big { width: 168px; height: 168px; font-size: 5.6rem; margin: 0 auto 18px; }
   .celebrate-title { font-size: 1.5rem; font-weight: 700; color: var(--green); margin-bottom: 8px; }
@@ -359,10 +400,16 @@
 </svg>
 <div class="app">
   <div class="panel panel-main">
-    <button id="helpBtn" class="help-btn" aria-label="使用说明" title="使用说明">?</button>
+    <div class="top-controls">
+      <div class="lang-toggle" id="langToggle">
+        <button type="button" data-lang="zh" class="lang-btn">中</button>
+        <button type="button" data-lang="en" class="lang-btn">EN</button>
+      </div>
+      <button id="helpBtn" class="help-btn">?</button>
+    </div>
     <header>
       <h1><span class="brush-han">汉</span><span class="dle">dle</span></h1>
-      <p>每天一个汉字，猜猜它的结构与笔画</p>
+      <p id="tagline"></p>
     </header>
     <div class="day-badge" id="dayBadge"></div>
   </div>
@@ -374,8 +421,8 @@
     </div>
 
     <div class="input-row">
-      <input id="guessInput" type="text" maxlength="4" placeholder="输入汉字" autocomplete="off">
-      <button id="submitBtn">猜</button>
+      <input id="guessInput" type="text" maxlength="4" autocomplete="off">
+      <button id="submitBtn"></button>
     </div>
     <div id="message"></div>
 
@@ -385,7 +432,7 @@
         <tbody id="tableBody"></tbody>
       </table>
     </div>
-    <div class="table-hint" id="tableHint">还没有猜测，表格会在这里记录每一次的结果</div>
+    <div class="table-hint" id="tableHint"></div>
 
     <div id="shareWrap"></div>
   </div>
@@ -394,27 +441,21 @@
 <div id="celebrateOverlay" class="celebrate-overlay hidden">
   <div class="celebrate-card">
     <div id="celebrateHero" class="hero-tile win celebrate-big"><span></span></div>
-    <div class="celebrate-title">🎉 猜对了！</div>
+    <div class="celebrate-title" id="celebrateTitle"></div>
     <div id="celebrateText" class="celebrate-text"></div>
     <div class="celebrate-actions">
-      <button id="celebrateShareBtn">复制结果</button>
-      <button id="celebrateCloseBtn">关闭</button>
+      <button id="celebrateShareBtn"></button>
+      <button id="celebrateCloseBtn"></button>
     </div>
   </div>
 </div>
 
 <div id="rulesOverlay" class="celebrate-overlay hidden">
   <div class="celebrate-card">
-    <div class="celebrate-title" style="color: var(--red);">怎么玩</div>
-    <div class="celebrate-text rules-text">
-      输入一个汉字并回车，最新的一次猜测会显示在最上方的大格子里。<br><br>
-      <b>部件方块</b>：🟩正确位置 🟨存在但位置不对 ⬜不存在<br>
-      <b>笔画数</b> 箭头提示比目标多还是少<br>
-      表格里 <b>横/竖/撇/捺/点/钩</b> 数量吻合时变绿、接近时变黄、差距大时变红，表头也会同步显示已确认的数值<br><br>
-      最多 6 次机会，祝你好运！
-    </div>
+    <div class="celebrate-title" id="rulesTitle" style="color: var(--red);"></div>
+    <div class="celebrate-text rules-text" id="rulesBody"></div>
     <div class="celebrate-actions">
-      <button id="rulesCloseBtn">知道了</button>
+      <button id="rulesCloseBtn"></button>
     </div>
   </div>
 </div>
@@ -422,6 +463,75 @@
 <script>
 (function () {
   const STROKE_LABELS = { h: "横", s: "竖", p: "撇", n: "捺", d: "点", g: "钩" };
+
+  // UI copy outside the results table only — table headers/content stay in
+  // Chinese regardless of the toggle, since the stroke/component names are
+  // the game's actual subject matter.
+  const STRINGS = {
+    zh: {
+      tagline: "每天一个汉字，猜猜它的结构与笔画",
+      day: (n, date) => `第 ${n} 天 · ${date}`,
+      helpTooltip: "使用说明",
+      inputPlaceholder: "输入汉字",
+      guessBtn: "猜",
+      errNotOneChar: "请输入一个汉字",
+      errNotInList: "这个字不在词表里，换一个试试",
+      heroPlaceholder: "输入一个汉字开始猜测",
+      heroLatestLabel: "最新猜测",
+      heroAttemptCount: n => `第 ${n} / 6 次`,
+      heroWin: "🎉 猜对了！",
+      heroLoseAnswer: char => `😅 没猜中，答案是 ${char}`,
+      structureLine: (structureText, strokeCount) => `结构 ${structureText} · 共 ${strokeCount} 画`,
+      singleStructureLabel: "独体字",
+      tableHint: "还没有猜测，表格会在这里记录每一次的结果",
+      shareBtn: "复制结果",
+      shareCopied: "结果已复制到剪贴板！",
+      closeBtn: "关闭",
+      rulesTitle: "怎么玩",
+      rulesBody: `
+        输入一个汉字并回车，最新的一次猜测会显示在最上方的大格子里。<br><br>
+        <b>部件方块</b>：🟩正确位置 🟨存在但位置不对 ⬜不存在<br>
+        <b>笔画数</b> 箭头提示比目标多还是少<br>
+        表格里 <b>横/竖/撇/捺/点/钩</b> 数量吻合时变绿、接近时变黄、差距大时变红，表头也会同步显示已确认的数值<br><br>
+        最多 6 次机会，祝你好运！
+      `,
+      rulesCloseBtn: "知道了",
+      shareHeader: n => `HANdle 汉字 第 ${n} 天`,
+    },
+    en: {
+      tagline: "A new Chinese character every day — guess its structure and strokes",
+      day: (n, date) => `Day ${n} · ${date}`,
+      helpTooltip: "How to play",
+      inputPlaceholder: "Enter a character",
+      guessBtn: "Guess",
+      errNotOneChar: "Please enter one character",
+      errNotInList: "That character isn't in the list — try another",
+      heroPlaceholder: "Enter a character to start guessing",
+      heroLatestLabel: "Latest guess",
+      heroAttemptCount: n => `Attempt ${n} / 6`,
+      heroWin: "🎉 You got it!",
+      heroLoseAnswer: char => `😅 Not quite — the answer was ${char}`,
+      structureLine: (structureText, strokeCount) => `Structure ${structureText} · ${strokeCount} strokes total`,
+      singleStructureLabel: "single-block character",
+      tableHint: "No guesses yet — results will appear here",
+      shareBtn: "Copy results",
+      shareCopied: "Results copied to clipboard!",
+      closeBtn: "Close",
+      rulesTitle: "How to Play",
+      rulesBody: `
+        Type a character and press Enter — your latest guess shows in the big tile above.<br><br>
+        <b>Component tiles</b>: 🟩 right position 🟨 present, wrong position ⬜ not present<br>
+        The <b>stroke-count</b> badge shows whether you're above or below the target<br>
+        In the table, <b>横/竖/撇/捺/点/钩</b> (the six stroke types) turn green on an exact match, yellow when close, red when far off — column headers reveal confirmed values too<br><br>
+        You get 6 tries — good luck!
+      `,
+      rulesCloseBtn: "Got it",
+      shareHeader: n => `HANdle Day ${n}`,
+    },
+  };
+
+  let lang = localStorage.getItem("handle-lang") || "zh";
+  function t(key) { return STRINGS[lang][key]; }
 
   const charMap = new Map(DATA.map(d => [d.char, d]));
 
@@ -465,6 +575,7 @@
   } catch (e) { /* ignore corrupt state */ }
 
   let celebrationDismissed = false;
+  let justSubmitted = false;
 
   function save() {
     localStorage.setItem(storageKey, JSON.stringify(state));
@@ -513,19 +624,20 @@
     if (state.over) {
       hero.classList.add(state.won ? "win" : "lose");
       hero.innerHTML = `<span>${target.char}</span>`;
-      const structureText = target.structure === "single" ? "独体字" : target.parts.join(" + ");
-      caption.innerHTML = `<div class="hero-caption-result">${state.won ? "🎉 猜对了！" : "😅 没猜中，答案是"} ${target.char} · 结构 ${structureText} · 共 ${target.strokeCount} 画</div>`;
+      const structureText = target.structure === "single" ? t("singleStructureLabel") : target.parts.join(" + ");
+      const headline = state.won ? `${t("heroWin")} ${target.char}` : t("heroLoseAnswer")(target.char);
+      caption.innerHTML = `<div class="hero-caption-result">${headline} · ${t("structureLine")(structureText, target.strokeCount)}</div>`;
     } else if (state.guesses.length > 0) {
       const latest = state.guesses[state.guesses.length - 1];
       hero.innerHTML = `<span>${latest}</span>`;
       const segs = Array.from({ length: 6 }, (_, i) =>
         `<span class="seg${i < state.guesses.length ? " filled" : ""}"></span>`
       ).join("");
-      caption.innerHTML = `<div class="hero-caption-label">最新猜测</div><div class="attempt-bar">${segs}</div><div class="attempt-count">第 ${state.guesses.length} / 6 次</div>`;
+      caption.innerHTML = `<div class="hero-caption-label">${t("heroLatestLabel")}</div><div class="attempt-bar">${segs}</div><div class="attempt-count">${t("heroAttemptCount")(state.guesses.length)}</div>`;
     } else {
       hero.classList.add("placeholder");
       hero.innerHTML = `<span>?</span>`;
-      caption.innerHTML = `<div class="hero-caption-label">输入一个汉字开始猜测</div>`;
+      caption.innerHTML = `<div class="hero-caption-label">${t("heroPlaceholder")}</div>`;
     }
   }
 
@@ -564,6 +676,7 @@
       const gd = charMap.get(g);
       if (!gd) continue;
       const tr = document.createElement("tr");
+      if (justSubmitted && attempt === state.guesses.length) tr.classList.add("row-in");
 
       const tdNum = document.createElement("td");
       tdNum.textContent = attempt;
@@ -620,7 +733,7 @@
     if (!state.over) return;
     const btn = document.createElement("button");
     btn.id = "shareBtn";
-    btn.textContent = "复制结果";
+    btn.textContent = t("shareBtn");
     btn.addEventListener("click", shareResult);
     wrap.appendChild(btn);
   }
@@ -632,14 +745,17 @@
       return;
     }
     overlay.classList.remove("hidden");
+    document.getElementById("celebrateTitle").textContent = t("heroWin");
     document.querySelector("#celebrateHero span").textContent = target.char;
-    const structureText = target.structure === "single" ? "独体字" : target.parts.join(" + ");
+    const structureText = target.structure === "single" ? t("singleStructureLabel") : target.parts.join(" + ");
     document.getElementById("celebrateText").textContent =
-      `用了 ${state.guesses.length} / 6 次 · 结构 ${structureText} · 共 ${target.strokeCount} 画`;
+      `${t("heroAttemptCount")(state.guesses.length)} · ${t("structureLine")(structureText, target.strokeCount)}`;
+    document.getElementById("celebrateShareBtn").textContent = t("shareBtn");
+    document.getElementById("celebrateCloseBtn").textContent = t("closeBtn");
   }
 
   function shareResult() {
-    const lines = [`HANdle 汉字 第 ${dayNumber(key)} 天 ${state.won ? state.guesses.length : "X"}/6`];
+    const lines = [`${t("shareHeader")(dayNumber(key))} ${state.won ? state.guesses.length : "X"}/6`];
     for (const g of state.guesses) {
       const gd = charMap.get(g);
       const emojis = scoreStructure(gd, target).map(seg =>
@@ -651,7 +767,7 @@
     }
     const text = lines.join("\n");
     navigator.clipboard?.writeText(text).then(() => {
-      showMessage("结果已复制到剪贴板！");
+      showMessage(t("shareCopied"));
     }).catch(() => {
       showMessage(text);
     });
@@ -683,12 +799,12 @@
     const guessChar = raw.length > 0 ? raw[0] : "";
 
     if (raw.length !== 1) {
-      showMessage("请输入一个汉字");
+      showMessage(t("errNotOneChar"));
       shakeInput();
       return;
     }
     if (!charMap.has(guessChar)) {
-      showMessage("这个字不在词表里，换一个试试");
+      showMessage(t("errNotInList"));
       shakeInput();
       return;
     }
@@ -704,12 +820,47 @@
       state.over = true;
     }
 
+    const submitBtn = document.getElementById("submitBtn");
+    submitBtn.classList.remove("pulse");
+    void submitBtn.offsetWidth;
+    submitBtn.classList.add("pulse");
+
     save();
+    justSubmitted = true;
+    renderAll();
+    justSubmitted = false;
+  }
+
+  function applyStaticStrings() {
+    document.getElementById("tagline").textContent = t("tagline");
+    document.getElementById("helpBtn").title = t("helpTooltip");
+    document.getElementById("helpBtn").setAttribute("aria-label", t("helpTooltip"));
+    document.getElementById("guessInput").placeholder = t("inputPlaceholder");
+    document.getElementById("submitBtn").textContent = t("guessBtn");
+    document.getElementById("tableHint").textContent = t("tableHint");
+    document.getElementById("rulesTitle").textContent = t("rulesTitle");
+    document.getElementById("rulesBody").innerHTML = t("rulesBody");
+    document.getElementById("rulesCloseBtn").textContent = t("rulesCloseBtn");
+    document.querySelectorAll(".lang-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.lang === lang);
+    });
+  }
+
+  function setLang(newLang) {
+    if (newLang === lang) return;
+    lang = newLang;
+    localStorage.setItem("handle-lang", lang);
+    applyStaticStrings();
     renderAll();
   }
 
+  document.getElementById("langToggle").addEventListener("click", e => {
+    const btn = e.target.closest(".lang-btn");
+    if (btn) setLang(btn.dataset.lang);
+  });
+
   function renderAll() {
-    document.getElementById("dayBadge").textContent = `第 ${dayNumber(key)} 天 · ${key}`;
+    document.getElementById("dayBadge").textContent = t("day")(dayNumber(key), key);
     renderHero();
     renderTable();
     renderShare();
@@ -747,6 +898,7 @@
     if (e.target.id === "rulesOverlay") hideRules();
   });
 
+  applyStaticStrings();
   renderAll();
   if (!localStorage.getItem("handle-instructions-seen")) showRules();
 })();

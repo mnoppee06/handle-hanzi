@@ -1,0 +1,10 @@
+# Design reference screenshots dropped in during development, not part of the app
+*.png
+*.jpg
+*.jpeg
+
+# Third-party source data build-data.js expects locally (see scripts/build-data.js header)
+scripts/dictionary.txt
+scripts/graphics.txt
+scripts/hanzi_db.json
+scripts/data-full.json
